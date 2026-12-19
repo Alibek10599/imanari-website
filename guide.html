@@ -24,7 +24,7 @@
 </header>
 
 <main class="doc guide">
-<details class="toc" open><summary>Contents</summary><nav aria-label="Contents"><ul><li><a href="#what-a-program-is">What a program is</a></li><li><a href="#install">Install</a></li><li><a href="#hello-world">Hello, world</a></li><li><a href="#run-it">Run it</a></li><li><a href="#syntax">Syntax</a></li><li><a href="#entities-and-fields">Entities and fields</a></li><li><a href="#actions">Actions</a></li><li><a href="#expressions-and-rules">Expressions and rules</a></li><li><a href="#screens">Screens</a></li><li><a href="#policy-blocks">Policy blocks</a></li><li><a href="#ownership">Ownership</a></li><li><a href="#revisions-and-conflicts">Revisions and conflicts</a></li><li><a href="#safe-retries">Safe retries</a></li><li><a href="#crash-recovery">Crash recovery</a></li><li><a href="#testing">Testing</a></li><li><a href="#reading-errors">Reading errors</a></li><li><a href="#changing-a-program">Changing a program</a></li><li><a href="#what-01-leaves-out">What 0.1 leaves out</a></li></ul></nav></details>
+<details class="toc" open><summary>Contents</summary><nav aria-label="Contents"><ul><li><a href="#what-a-program-is">What a program is</a></li><li><a href="#install">Install</a></li><li><a href="#hello-world">Hello, world</a></li><li><a href="#run-it">Run it</a></li><li><a href="#syntax">Syntax</a></li><li><a href="#entities-and-fields">Entities and fields</a></li><li><a href="#actions">Actions</a></li><li><a href="#expressions-and-rules">Expressions and rules</a></li><li><a href="#extensions">Extensions</a></li><li><a href="#screens">Screens</a></li><li><a href="#policy-blocks">Policy blocks</a></li><li><a href="#ownership">Ownership</a></li><li><a href="#revisions-and-conflicts">Revisions and conflicts</a></li><li><a href="#safe-retries">Safe retries</a></li><li><a href="#crash-recovery">Crash recovery</a></li><li><a href="#testing">Testing</a></li><li><a href="#reading-errors">Reading errors</a></li><li><a href="#changing-a-program">Changing a program</a></li><li><a href="#what-01-leaves-out">What 0.1 leaves out</a></li></ul></nav></details>
 <article>
 <h1 id="the-imanari-guide">The Imanari guide</h1>
 <p>This guide teaches you to write an Imanari program and run it. It starts with the smallest complete app, explains every part of the language, and then walks through what the runtime does for you: ownership, revision checks, safe retries and crash recovery.</p>
@@ -536,6 +536,67 @@ app counter {
 </textarea></div>
 <p class="pg-fallback">The playground needs JavaScript and WebAssembly. Without them, this is the program it runs.</p>
 </figure>
+</div></section>
+<section aria-labelledby="extensions"><div class="head"><h2 id="extensions">Extensions<a class="anchor" href="#extensions" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
+<p>When the operators are not enough, write the function in Rust. This comes from <a href="https://github.com/Alibek10599/imanari/blob/main/examples/bookmarks/bookmarks.nr"><code>examples/bookmarks</code></a>:</p>
+<pre><code class="language-nari">extension slugify {
+  isolation = wasm;
+  returns = Text;
+
+  input title {
+    type = Text;
+  }
+}
+
+action save_bookmark {
+  kind = insert;
+  entity = Bookmark;
+  access = signed_in;
+
+  input title {
+    type = Text;
+    min_length = 1;
+    max_length = 120;
+  }
+
+  input url {
+    type = Text;
+    min_length = 8;
+    max_length = 2000;
+  }
+
+  require https_only {
+    check = is_https(@input.url);
+    message = "Use an https:// link.";
+  }
+
+  set = {
+    title: @input.title,
+    url: @input.url,
+    slug: slugify(@input.title),
+    owner: @actor.id,
+  };
+}</code></pre>
+<p>The body lives in <code>extensions/slugify.rs</code>, next to the <code>.nr</code> file:</p>
+<pre><code class="language-rust">pub fn slugify(title: String) -&gt; String {
+    let mut slug = String::new();
+    for c in title.chars().flat_map(char::to_lowercase) {
+        if c.is_alphanumeric() {
+            slug.push(c);
+        } else if !slug.is_empty() &amp;&amp; !slug.ends_with('-') {
+            slug.push('-');
+        }
+    }
+    while slug.ends_with('-') {
+        slug.pop();
+    }
+    slug.chars().take(80).collect()
+}</code></pre>
+<p>An extension takes its inputs in the order you declare them and returns one value. Text and UUID arrive as <code>String</code>, Int as <code>i64</code> and Bool as <code>bool</code>. The file is plain Rust with only the standard library: no crates, no <code>build.rs</code>, no other files. A call such as <code>slugify(@input.title)</code> works anywhere an expression does, including a <code>require</code> check.</p>
+<p><code>isolation</code> decides how much you trust the code:</p>
+<div class="table"><table><thead><tr><th><code>isolation</code></th><th>Runs as</th><th>Can do</th><th>Use it for</th></tr></thead><tbody><tr><td><code>wasm</code> (default)</td><td>A fresh WebAssembly sandbox per call, with fuel and memory limits</td><td>Compute from its arguments, nothing else</td><td>Everything you can, including code an agent wrote</td></tr><tr><td><code>native</code></td><td>Rust compiled into the backend</td><td>Anything the backend process can do</td><td>Hot paths you have reviewed, where the sandbox costs too much</td></tr></tbody></table></div>
+<p>A <code>wasm</code> extension cannot read files, the clock, the network or environment variables, and the compiler refuses <code>include_str!</code>, <code>env!</code> and similar macros that would read the build machine. If it panics, loops forever or returns bad data, the request fails with <code>500 EXTENSION_FAILED</code> and nothing is saved. A <code>native</code> extension is caught when it panics, and that is all; the action's contract marks it <code>trust=in_process</code>, and <code>nari diff</code> reports a switch to <code>native</code> as a trust widening. Automated repair never edits extension files or adds calls to them.</p>
+<p>You need the WebAssembly target once: <code>rustup target add wasm32-unknown-unknown</code>.</p>
 </div></section>
 <section aria-labelledby="screens"><div class="head"><h2 id="screens">Screens<a class="anchor" href="#screens" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
 <p>A screen is one page. It has a <code>route</code>, a <code>title</code>, and a <code>query</code> that names a list action.</p>
@@ -1137,7 +1198,7 @@ hello.nr:63:17: error E_UNRESOLVED: entity Greeting has no field 'txt' [hello/sc
 </div></section>
 <section aria-labelledby="what-01-leaves-out"><div class="head"><h2 id="what-01-leaves-out">What 0.1 leaves out<a class="anchor" href="#what-01-leaves-out" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
 <p>These are rejected with a diagnostic rather than half-supported:</p>
-<ul><li>Public or anonymous access, and sharing a record between users.</li><li>Delete actions, list filters and sorting.</li><li>Division, text operators other than equality, and functions inside expressions.</li><li>Floats, dates, nullable fields and references between entities.</li><li>Custom Rust or JavaScript, workflows and calls to external services.</li><li>Mobile targets.</li></ul>
+<ul><li>Public or anonymous access, and sharing a record between users.</li><li>Delete actions, list filters and sorting.</li><li>Division and text operators other than equality. Write an extension instead.</li><li>Floats, dates, nullable fields and references between entities.</li><li>Custom JavaScript, extensions with crate dependencies, workflows and calls to external services.</li><li>Mobile targets.</li></ul>
 <p>For deployment with Docker, sign-in with OpenID Connect and the repair pipeline, continue with the <a href="https://github.com/Alibek10599/imanari/blob/main/README.md">README</a>. For exact rules, see the <a href="https://github.com/Alibek10599/imanari/blob/main/docs/spec.md">specification</a>.</p>
 </div></section>
 </article>

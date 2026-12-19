@@ -38,6 +38,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const literal = (value) => Object.values(value)[0];
 
 class OutOfRange extends Error {}
+class NoExtension extends Error {}
 
 function evaluate(expr, input, record) {
   const checked = (n) => {
@@ -55,6 +56,8 @@ function evaluate(expr, input, record) {
       const arg = evaluate(expr.arg, input, record);
       return expr.op === "not" ? !arg : checked(-arg);
     }
+    case "call":
+      throw new NoExtension(expr.extension);
   }
   const left = evaluate(expr.left, input, record);
   if (expr.op === "and" && !left) return false;
@@ -144,15 +147,18 @@ function createBackend(app) {
       steps.push({ label, note: code, ok: false });
       return { steps, status, body: { error: { code, message, ...(field ? { field } : {}), ...(rule ? { rule } : {}) } } };
     };
-    const outOfRange = (label) => stop(label, 422, "OUT_OF_RANGE", "a computed value is outside the supported integer range");
+    const failed = (label, e) => {
+      if (e instanceof OutOfRange) return stop(label, 422, "OUT_OF_RANGE", "a computed value is outside the supported integer range");
+      if (e instanceof NoExtension) return stop(label, 500, "EXTENSION_FAILED", `extension '${e.message}' runs only in a built backend; the playground cannot run Rust`);
+      throw e;
+    };
     const rules = (record) => {
       for (const rule of action.rules ?? []) {
         let ok;
         try {
           ok = evaluate(rule.check, input, record);
         } catch (e) {
-          if (e instanceof OutOfRange) return outOfRange(`Rule ${rule.name}`);
-          throw e;
+          return failed(`Rule ${rule.name}`, e);
         }
         if (!ok) return stop(`Rule ${rule.name}`, 422, "RULE_FAILED", rule.message, null, rule.name);
         pass(`Rule ${rule.name}`, "holds");
@@ -227,8 +233,7 @@ function createBackend(app) {
       try {
         bad = assign(row, null);
       } catch (e) {
-        if (e instanceof OutOfRange) return outOfRange("Insert");
-        throw e;
+        return failed("Insert", e);
       }
       if (bad) return stop("Insert", 400, "INVALID_INPUT", bad.problem, bad.field);
       table.push(row);
@@ -248,8 +253,7 @@ function createBackend(app) {
       try {
         bad = assign(next, row);
       } catch (e) {
-        if (e instanceof OutOfRange) return outOfRange("Update");
-        throw e;
+        return failed("Update", e);
       }
       if (bad) return stop("Update", 400, "INVALID_INPUT", bad.problem, bad.field);
       Object.assign(row, next, { revision: row.revision + 1 });
