@@ -170,6 +170,16 @@ PLAYGROUNDS = {
             "The request stops at the <strong>Revision</strong> check with <code>409 REVISION_CONFLICT</code>, and the tab reloads its list.",
         ],
     ),
+    "expressions-and-rules": (
+        "rules", "examples/counter/counter.nr", False,
+        "Rules on the stored record",
+        "A counter with a goal of 3. Each press adds one, computed from the stored count, and three rules guard the update.",
+        [
+            "Press <strong>Add one</strong> three times. Watch each <strong>Rule</strong> step pass and <code>reached</code> turn true on the last press.",
+            "Press it once more. The request stops at <strong>Rule not_reached</strong> with <code>422 RULE_FAILED</code>, and the row does not change.",
+            "Change <code>by: 1</code> in the button to <code>by: 2</code>. The edited app starts empty, so add a counter with a goal of 3 and press the button twice: <strong>Rule within_goal</strong> stops the second press.",
+        ],
+    ),
     "safe-retries": (
         "retry", "examples/fieldwork/fieldwork.nr", False,
         "A reply that never arrives",

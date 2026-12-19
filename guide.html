@@ -24,7 +24,7 @@
 </header>
 
 <main class="doc guide">
-<details class="toc" open><summary>Contents</summary><nav aria-label="Contents"><ul><li><a href="#what-a-program-is">What a program is</a></li><li><a href="#install">Install</a></li><li><a href="#hello-world">Hello, world</a></li><li><a href="#run-it">Run it</a></li><li><a href="#syntax">Syntax</a></li><li><a href="#entities-and-fields">Entities and fields</a></li><li><a href="#actions">Actions</a></li><li><a href="#screens">Screens</a></li><li><a href="#policy-blocks">Policy blocks</a></li><li><a href="#ownership">Ownership</a></li><li><a href="#revisions-and-conflicts">Revisions and conflicts</a></li><li><a href="#safe-retries">Safe retries</a></li><li><a href="#crash-recovery">Crash recovery</a></li><li><a href="#testing">Testing</a></li><li><a href="#reading-errors">Reading errors</a></li><li><a href="#changing-a-program">Changing a program</a></li><li><a href="#what-01-leaves-out">What 0.1 leaves out</a></li></ul></nav></details>
+<details class="toc" open><summary>Contents</summary><nav aria-label="Contents"><ul><li><a href="#what-a-program-is">What a program is</a></li><li><a href="#install">Install</a></li><li><a href="#hello-world">Hello, world</a></li><li><a href="#run-it">Run it</a></li><li><a href="#syntax">Syntax</a></li><li><a href="#entities-and-fields">Entities and fields</a></li><li><a href="#actions">Actions</a></li><li><a href="#expressions-and-rules">Expressions and rules</a></li><li><a href="#screens">Screens</a></li><li><a href="#policy-blocks">Policy blocks</a></li><li><a href="#ownership">Ownership</a></li><li><a href="#revisions-and-conflicts">Revisions and conflicts</a></li><li><a href="#safe-retries">Safe retries</a></li><li><a href="#crash-recovery">Crash recovery</a></li><li><a href="#testing">Testing</a></li><li><a href="#reading-errors">Reading errors</a></li><li><a href="#changing-a-program">Changing a program</a></li><li><a href="#what-01-leaves-out">What 0.1 leaves out</a></li></ul></nav></details>
 <article>
 <h1 id="the-imanari-guide">The Imanari guide</h1>
 <p>This guide teaches you to write an Imanari program and run it. It starts with the smallest complete app, explains every part of the language, and then walks through what the runtime does for you: ownership, revision checks, safe retries and crash recovery.</p>
@@ -251,10 +251,10 @@ app hello {
 <p>The whole grammar is small enough to remember.</p>
 <ul><li>A <strong>property</strong> is <code>name = value;</code>.</li><li>A <strong>block</strong> is <code>kind name { … }</code> and contains properties and other blocks.</li><li>A <strong>comment</strong> starts with <code>//</code> and runs to the end of the line.</li></ul>
 <p>Values are one of these:</p>
-<div class="table"><table><thead><tr><th>Value</th><th>Example</th><th>Notes</th></tr></thead><tbody><tr><td>String</td><td><code>"My tasks"</code></td><td>JSON escaping; no interpolation</td></tr><tr><td>Integer</td><td><code>200</code></td><td>Whole numbers only</td></tr><tr><td>Boolean</td><td><code>true</code>, <code>false</code></td><td></td></tr><tr><td>Symbol</td><td><code>Text</code>, <code>insert</code>, <code>Task</code></td><td>A bare name: a type, a keyword value, or something you declared</td></tr><tr><td>Reference</td><td><code>@input.title</code></td><td>Points at a value the runtime supplies</td></tr><tr><td>Array</td><td><code>[title, completed]</code></td><td>A trailing comma is allowed</td></tr><tr><td>Object</td><td><code>{ completed: true }</code></td><td>A trailing comma is allowed</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Value</th><th>Example</th><th>Notes</th></tr></thead><tbody><tr><td>String</td><td><code>"My tasks"</code></td><td>JSON escaping; no interpolation</td></tr><tr><td>Integer</td><td><code>200</code></td><td>Whole numbers only</td></tr><tr><td>Boolean</td><td><code>true</code>, <code>false</code></td><td></td></tr><tr><td>Symbol</td><td><code>Text</code>, <code>insert</code>, <code>Task</code></td><td>A bare name: a type, a keyword value, or something you declared</td></tr><tr><td>Reference</td><td><code>@input.title</code></td><td>Points at a value the runtime supplies</td></tr><tr><td>Array</td><td><code>[title, completed]</code></td><td>A trailing comma is allowed</td></tr><tr><td>Object</td><td><code>{ completed: true }</code></td><td>A trailing comma is allowed</td></tr><tr><td>Expression</td><td><code>@record.count + 1</code></td><td>Operators over values; see <a href="#expressions-and-rules">Expressions and rules</a></td></tr></tbody></table></div>
 <p>Names use ASCII letters, digits and underscores, and cannot start with a digit. A name must be unique among its siblings of the same kind. Unknown properties, unknown blocks and duplicate keys are errors, so a typo never silently does nothing.</p>
-<p>There are four references, and each is valid in one place only:</p>
-<div class="table"><table><thead><tr><th>Reference</th><th>Valid in</th><th>Meaning</th></tr></thead><tbody><tr><td><code>@input.NAME</code></td><td>An action's <code>set</code>, <code>id</code> and <code>expected_revision</code></td><td>A declared input of that action</td></tr><tr><td><code>@actor.id</code></td><td>An insert action's <code>set</code>, for the owner field</td><td>The signed-in user's id, taken from the session</td></tr><tr><td><code>@query.items</code></td><td>A list's <code>source</code></td><td>The records returned by the screen's query</td></tr><tr><td><code>@item.FIELD</code></td><td>A button's <code>arguments</code></td><td>A field of the record the button sits next to</td></tr></tbody></table></div>
+<p>There are five references, and each is valid only where the table says:</p>
+<div class="table"><table><thead><tr><th>Reference</th><th>Valid in</th><th>Meaning</th></tr></thead><tbody><tr><td><code>@input.NAME</code></td><td>An action's <code>set</code>, <code>id</code>, <code>expected_revision</code> and rules</td><td>A declared input of that action</td></tr><tr><td><code>@record.FIELD</code></td><td>An update action's <code>set</code> and rules</td><td>A field of the stored record being updated</td></tr><tr><td><code>@actor.id</code></td><td>An insert action's <code>set</code>, for the owner field</td><td>The signed-in user's id, taken from the session</td></tr><tr><td><code>@query.items</code></td><td>A list's <code>source</code></td><td>The records returned by the screen's query</td></tr><tr><td><code>@item.FIELD</code></td><td>A button's <code>arguments</code></td><td>A field of the record the button sits next to</td></tr></tbody></table></div>
 </div></section>
 <section aria-labelledby="entities-and-fields"><div class="head"><h2 id="entities-and-fields">Entities and fields<a class="anchor" href="#entities-and-fields" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
 <p>An entity is a kind of record. Each <code>field</code> block declares one stored value.</p>
@@ -302,7 +302,7 @@ app hello {
     owner: @actor.id,
   };
 }</code></pre>
-<p>An update names the record with <code>id</code> and the revision the caller last saw with <code>expected_revision</code>. Its <code>set</code> may use inputs or literal values. It cannot assign the owner, the id or the revision.</p>
+<p>An update names the record with <code>id</code> and the revision the caller last saw with <code>expected_revision</code>. Its <code>set</code> may use inputs, literal values or <a href="#expressions-and-rules">expressions</a>. It cannot assign the owner, the id or the revision.</p>
 <pre><code class="language-nari">action complete_task {
   kind = update;
   entity = Task;
@@ -322,6 +322,220 @@ app hello {
 }</code></pre>
 <p>A list action takes no inputs of its own. The transport adds <code>limit</code> (1 to 100) and <code>after</code> (a cursor) for pagination.</p>
 <p>Each action becomes one HTTP endpoint, <code>POST /api/actions/NAME</code>, with a JSON object as the body. Inserts and updates also require an <code>Idempotency-Key</code> header, which is what makes <a href="#safe-retries">retries safe</a>. The generated browser client sends all of this for you.</p>
+</div></section>
+<section aria-labelledby="expressions-and-rules"><div class="head"><h2 id="expressions-and-rules">Expressions and rules<a class="anchor" href="#expressions-and-rules" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
+<p>A <code>set</code> value can be computed, and an action can refuse a request with a <code>require</code> rule. This action comes from <a href="https://github.com/Alibek10599/imanari/blob/main/examples/counter/counter.nr"><code>examples/counter</code></a>:</p>
+<pre><code class="language-nari">action add {
+  kind = update;
+  entity = Counter;
+  access = signed_in;
+
+  input id {
+    type = UUID;
+  }
+
+  input revision {
+    type = Int;
+  }
+
+  input by {
+    type = Int;
+  }
+
+  require positive_step {
+    check = @input.by &gt; 0;
+    message = "Add at least one.";
+  }
+
+  require within_goal {
+    check = @record.count + @input.by &lt;= @record.goal;
+    message = "That would go past the goal.";
+  }
+
+  id = @input.id;
+  expected_revision = @input.revision;
+  set = {
+    count: @record.count + @input.by,
+    reached: @record.count + @input.by == @record.goal,
+  };
+}</code></pre>
+<p><code>@record.FIELD</code> is the stored record, read inside the same transaction as the write. It exists only in update actions. Because the value comes from the database and not from the browser, a client cannot send a count of its own.</p>
+<div class="table"><table><thead><tr><th>Operators</th><th>Work on</th><th>Give</th></tr></thead><tbody><tr><td><code>+</code>, <code>-</code>, <code>*</code>, unary <code>-</code></td><td>Int</td><td>Int</td></tr><tr><td><code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code></td><td>Int</td><td>Bool</td></tr><tr><td><code>==</code>, <code>!=</code></td><td>Two values of the same type</td><td>Bool</td></tr><tr><td><code>&amp;&amp;</code>, <code>||</code>, <code>!</code></td><td>Bool</td><td>Bool</td></tr></tbody></table></div>
+<p>Multiplication binds tighter than addition, then comparisons, then <code>&amp;&amp;</code>, then <code>||</code>. Parentheses group. Types never convert on their own, so <code>@input.by == "1"</code> is a compile error. Arithmetic is checked: a result outside the safe integer range fails the request with <code>422 OUT_OF_RANGE</code> and never wraps around.</p>
+<p>A <code>require</code> block has a <code>check</code>, which must be a Bool expression, and a <code>message</code> for the person using the app. When a check is false the request ends with <code>422 RULE_FAILED</code>, the rule's name and the message, and nothing is saved. Rules run in name order, after sign-in, input validation, ownership and the revision check, so another user still gets <code>404</code> and a stale revision still gets <code>409</code>. Insert actions can have rules too, over their inputs. List actions cannot.</p>
+<figure class="playground" data-scenario="rules" data-file="counter.nr">
+<figcaption><span class="pg-kicker">Playground</span><strong>Rules on the stored record</strong><span>A counter with a goal of 3. Each press adds one, computed from the stored count, and three rules guard the update.</span></figcaption>
+<ol class="pg-steps"><li>Press <strong>Add one</strong> three times. Watch each <strong>Rule</strong> step pass and <code>reached</code> turn true on the last press.</li><li>Press it once more. The request stops at <strong>Rule not_reached</strong> with <code>422 RULE_FAILED</code>, and the row does not change.</li><li>Change <code>by: 1</code> in the button to <code>by: 2</code>. The edited app starts empty, so add a counter with a goal of 3 and press the button twice: <strong>Rule within_goal</strong> stops the second press.</li></ol>
+<div class="pg-source"><textarea readonly rows="168" aria-label="counter.nr source">imanari "0.1";
+
+app counter {
+  targets = [web];
+
+  identity development {
+    mode = local_dev;
+  }
+
+  entity Counter {
+    owner_field = owner;
+
+    field label {
+      type = Text;
+      min_length = 1;
+      max_length = 60;
+    }
+
+    field owner {
+      type = UUID;
+    }
+
+    field count {
+      type = Int;
+      default = 0;
+    }
+
+    field goal {
+      type = Int;
+    }
+
+    field reached {
+      type = Bool;
+      default = false;
+    }
+  }
+
+  action create_counter {
+    kind = insert;
+    entity = Counter;
+    access = signed_in;
+
+    input label {
+      type = Text;
+      min_length = 1;
+      max_length = 60;
+    }
+
+    input goal {
+      type = Int;
+    }
+
+    require positive_goal {
+      check = @input.goal &gt; 0;
+      message = "The goal must be above zero.";
+    }
+
+    set = {
+      label: @input.label,
+      goal: @input.goal,
+      owner: @actor.id,
+    };
+  }
+
+  action list_counters {
+    kind = list;
+    entity = Counter;
+    access = signed_in;
+  }
+
+  action add {
+    kind = update;
+    entity = Counter;
+    access = signed_in;
+
+    input id {
+      type = UUID;
+    }
+
+    input revision {
+      type = Int;
+    }
+
+    input by {
+      type = Int;
+    }
+
+    require not_reached {
+      check = !@record.reached;
+      message = "This counter already reached its goal.";
+    }
+
+    require positive_step {
+      check = @input.by &gt; 0;
+      message = "Add at least one.";
+    }
+
+    require within_goal {
+      check = @record.count + @input.by &lt;= @record.goal;
+      message = "That would go past the goal.";
+    }
+
+    id = @input.id;
+    expected_revision = @input.revision;
+    set = {
+      count: @record.count + @input.by,
+      reached: @record.count + @input.by == @record.goal,
+    };
+  }
+
+  screen counters {
+    route = "/";
+    title = "Counters";
+    query = list_counters;
+
+    form new_counter {
+      submit = create_counter;
+
+      input label {
+        label = "Name";
+        placeholder = "Push-ups";
+      }
+
+      input goal {
+        label = "Goal";
+      }
+    }
+
+    list all {
+      source = @query.items;
+      fields = [label, count, goal, reached];
+
+      button add_one {
+        label = "Add one";
+        action = add;
+        arguments = {
+          id: @item.id,
+          revision: @item.revision,
+          by: 1,
+        };
+      }
+    }
+  }
+
+  runtime local {
+    bind = "127.0.0.1";
+    port = 7333;
+    database = ".nari/app.db";
+    request_limit_bytes = 65536;
+    request_timeout_ms = 5000;
+  }
+
+  recovery backend_process {
+    target = backend;
+    max_restarts = 3;
+    window_seconds = 60;
+    backoff_ms = [100, 500, 2000];
+    after_exhaustion = stop;
+  }
+
+  repair local_candidate {
+    mode = isolated;
+    max_attempts = 0;
+    editable_actions = [];
+    automatic_release = false;
+  }
+}
+</textarea></div>
+<p class="pg-fallback">The playground needs JavaScript and WebAssembly. Without them, this is the program it runs.</p>
+</figure>
 </div></section>
 <section aria-labelledby="screens"><div class="head"><h2 id="screens">Screens<a class="anchor" href="#screens" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
 <p>A screen is one page. It has a <code>route</code>, a <code>title</code>, and a <code>query</code> that names a list action.</p>
@@ -923,7 +1137,7 @@ hello.nr:63:17: error E_UNRESOLVED: entity Greeting has no field 'txt' [hello/sc
 </div></section>
 <section aria-labelledby="what-01-leaves-out"><div class="head"><h2 id="what-01-leaves-out">What 0.1 leaves out<a class="anchor" href="#what-01-leaves-out" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
 <p>These are rejected with a diagnostic rather than half-supported:</p>
-<ul><li>Public or anonymous access, and sharing a record between users.</li><li>Delete actions, list filters and sorting.</li><li>Floats, dates, nullable fields and references between entities.</li><li>Custom Rust or JavaScript, workflows and calls to external services.</li><li>Mobile targets.</li></ul>
+<ul><li>Public or anonymous access, and sharing a record between users.</li><li>Delete actions, list filters and sorting.</li><li>Division, text operators other than equality, and functions inside expressions.</li><li>Floats, dates, nullable fields and references between entities.</li><li>Custom Rust or JavaScript, workflows and calls to external services.</li><li>Mobile targets.</li></ul>
 <p>For deployment with Docker, sign-in with OpenID Connect and the repair pipeline, continue with the <a href="https://github.com/Alibek10599/imanari/blob/main/README.md">README</a>. For exact rules, see the <a href="https://github.com/Alibek10599/imanari/blob/main/docs/spec.md">specification</a>.</p>
 </div></section>
 </article>

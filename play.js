@@ -13,6 +13,7 @@ const SCENARIOS = {
     seed: [["a", "create_task", { title: "Order chalk" }], ["a", "create_task", { title: "Book the mats" }], ["b", "create_task", { title: "Wash the gi" }]],
   },
   revision: { panes: [["Tab 1", "a"], ["Tab 2", "a"]], seed: [["a", "create_task", { title: "Call the supplier" }]] },
+  rules: { panes: [["Browser", "a"]], seed: [["a", "create_counter", { label: "Push-ups", goal: 3 }]] },
   retry: { panes: [["Browser", "a"]], drop: true },
   recovery: {
     panes: [["Browser", "a"]],
@@ -35,6 +36,54 @@ function h(tag, attrs, ...children) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const literal = (value) => Object.values(value)[0];
+
+class OutOfRange extends Error {}
+
+function evaluate(expr, input, record) {
+  const checked = (n) => {
+    if (!Number.isSafeInteger(n)) throw new OutOfRange();
+    return n;
+  };
+  switch (expr.node) {
+    case "literal":
+      return literal(expr.value);
+    case "input":
+      return input[expr.input];
+    case "record":
+      return record[expr.field];
+    case "unary": {
+      const arg = evaluate(expr.arg, input, record);
+      return expr.op === "not" ? !arg : checked(-arg);
+    }
+  }
+  const left = evaluate(expr.left, input, record);
+  if (expr.op === "and" && !left) return false;
+  if (expr.op === "or" && left) return true;
+  const right = evaluate(expr.right, input, record);
+  switch (expr.op) {
+    case "and":
+    case "or":
+      return right;
+    case "eq":
+      return left === right;
+    case "ne":
+      return left !== right;
+    case "lt":
+      return left < right;
+    case "le":
+      return left <= right;
+    case "gt":
+      return left > right;
+    case "ge":
+      return left >= right;
+    case "add":
+      return checked(left + right);
+    case "sub":
+      return checked(left - right);
+    default:
+      return checked(left * right);
+  }
+}
 
 let toolchain;
 function load() {
@@ -91,9 +140,24 @@ function createBackend(app) {
   function execute(action, actor, key, input) {
     const steps = [];
     const pass = (label, note) => steps.push({ label, note, ok: true });
-    const stop = (label, status, code, message, field) => {
+    const stop = (label, status, code, message, field, rule) => {
       steps.push({ label, note: code, ok: false });
-      return { steps, status, body: { error: { code, message, ...(field ? { field } : {}) } } };
+      return { steps, status, body: { error: { code, message, ...(field ? { field } : {}), ...(rule ? { rule } : {}) } } };
+    };
+    const outOfRange = (label) => stop(label, 422, "OUT_OF_RANGE", "a computed value is outside the supported integer range");
+    const rules = (record) => {
+      for (const rule of action.rules ?? []) {
+        let ok;
+        try {
+          ok = evaluate(rule.check, input, record);
+        } catch (e) {
+          if (e instanceof OutOfRange) return outOfRange(`Rule ${rule.name}`);
+          throw e;
+        }
+        if (!ok) return stop(`Rule ${rule.name}`, 422, "RULE_FAILED", rule.message, null, rule.name);
+        pass(`Rule ${rule.name}`, "holds");
+      }
+      return null;
     };
     const entity = app.entities.find((e) => e.name === action.entity);
     const table = tables.get(entity.name);
@@ -136,11 +200,16 @@ function createBackend(app) {
     }
     pass("Idempotency", "new key");
 
-    const resolve = (binding) => (binding.from === "input" ? input[binding.input] : binding.from === "actor_id" ? actor.id : literal(binding.value));
-    const assign = (row) => {
+    const resolve = (binding, record) => {
+      if (binding.from === "input") return input[binding.input];
+      if (binding.from === "actor_id") return actor.id;
+      if (binding.from === "expr") return evaluate(binding.expr, input, record);
+      return literal(binding.value);
+    };
+    const assign = (row, record) => {
       for (const set of action.set) {
         const field = entity.fields.find((f) => f.name === set.field);
-        const value = resolve(set.binding);
+        const value = resolve(set.binding, record);
         const problem = checkValue(set.binding.input ?? set.field, field.type, value);
         if (problem) return { problem, field: set.binding.input };
         row[set.field] = value;
@@ -150,9 +219,17 @@ function createBackend(app) {
 
     let row;
     if (action.kind === "insert") {
+      const refused = rules(null);
+      if (refused) return refused;
       row = { id: newId(), revision: 1 };
       for (const field of entity.fields) if (field.default) row[field.name] = literal(field.default);
-      const bad = assign(row);
+      let bad;
+      try {
+        bad = assign(row, null);
+      } catch (e) {
+        if (e instanceof OutOfRange) return outOfRange("Insert");
+        throw e;
+      }
       if (bad) return stop("Insert", 400, "INVALID_INPUT", bad.problem, bad.field);
       table.push(row);
       pass("Insert", `owner = ${actor.label}`);
@@ -164,8 +241,16 @@ function createBackend(app) {
       pass("Find own row", "found");
       if (row.revision !== expected) return stop("Revision", 409, "REVISION_CONFLICT", "the record changed since it was loaded; refresh and retry");
       pass("Revision", `${expected} is current`);
+      const refused = rules(row);
+      if (refused) return refused;
       const next = { ...row };
-      const bad = assign(next);
+      let bad;
+      try {
+        bad = assign(next, row);
+      } catch (e) {
+        if (e instanceof OutOfRange) return outOfRange("Update");
+        throw e;
+      }
       if (bad) return stop("Update", 400, "INVALID_INPUT", bad.problem, bad.field);
       Object.assign(row, next, { revision: row.revision + 1 });
     }
