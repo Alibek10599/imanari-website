@@ -42,6 +42,8 @@ open: http://127.0.0.1:7331/#bootstrap=…
 ├── graph.json          every node and the edges between them
 ├── generated/app/      Rust backend on Axum, for SQLite or PostgreSQL
 ├── generated/web/      browser UI built from native controls
+├── generated/ios/      Swift package with SwiftUI views, for an ios target
+├── generated/android/  Gradle module with Compose views, for an android target
 ├── generated/runtime/  the runtime the backend links against
 ├── build/              the compiled backend
 ├── context/&lt;node&gt;/     bounded context for changing one node
@@ -130,7 +132,7 @@ nari dev</code></pre>
   <section class="status" aria-labelledby="status-title">
     <div class="prose">
       <h2 id="status-title">What Imanari does not do yet</h2>
-      <p>Mobile targets come in a later release, and declaring one today fails with a diagnostic instead of being quietly ignored. Deploys go to a single Docker engine, and schema changes that remove, rename or retype stored data are refused rather than guessed.</p>
+      <p>Mobile clients are generated as libraries. The app project, signing and store packaging stay yours, and the clients are built and exercised in CI but have not been run on a device. Offline support is a queue of changes; lists always need a connection. Deploys go to a single Docker engine, and schema changes that remove, rename or retype stored data are refused rather than guessed.</p>
       <p>Sandboxed repair needs macOS. On Linux, repair stops after static validation and reports that no sandbox is available.</p>
     </div>
   </section>

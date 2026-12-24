@@ -24,7 +24,7 @@
 </header>
 
 <main class="doc guide">
-<details class="toc" open><summary>Contents</summary><nav aria-label="Contents"><ul><li><a href="#what-a-program-is">What a program is</a></li><li><a href="#install">Install</a></li><li><a href="#hello-world">Hello, world</a></li><li><a href="#run-it">Run it</a></li><li><a href="#syntax">Syntax</a></li><li><a href="#entities-and-fields">Entities and fields</a></li><li><a href="#actions">Actions</a></li><li><a href="#expressions-and-rules">Expressions and rules</a></li><li><a href="#extensions">Extensions</a></li><li><a href="#workflows">Workflows</a></li><li><a href="#adapters">Adapters</a></li><li><a href="#screens">Screens</a></li><li><a href="#policy-blocks">Policy blocks</a></li><li><a href="#ownership">Ownership</a></li><li><a href="#revisions-and-conflicts">Revisions and conflicts</a></li><li><a href="#safe-retries">Safe retries</a></li><li><a href="#crash-recovery">Crash recovery</a></li><li><a href="#testing">Testing</a></li><li><a href="#reading-errors">Reading errors</a></li><li><a href="#changing-a-program">Changing a program</a></li><li><a href="#what-01-leaves-out">What 0.1 leaves out</a></li></ul></nav></details>
+<details class="toc" open><summary>Contents</summary><nav aria-label="Contents"><ul><li><a href="#what-a-program-is">What a program is</a></li><li><a href="#install">Install</a></li><li><a href="#hello-world">Hello, world</a></li><li><a href="#run-it">Run it</a></li><li><a href="#syntax">Syntax</a></li><li><a href="#entities-and-fields">Entities and fields</a></li><li><a href="#actions">Actions</a></li><li><a href="#expressions-and-rules">Expressions and rules</a></li><li><a href="#extensions">Extensions</a></li><li><a href="#workflows">Workflows</a></li><li><a href="#adapters">Adapters</a></li><li><a href="#screens">Screens</a></li><li><a href="#policy-blocks">Policy blocks</a></li><li><a href="#mobile-clients">Mobile clients</a></li><li><a href="#ownership">Ownership</a></li><li><a href="#revisions-and-conflicts">Revisions and conflicts</a></li><li><a href="#safe-retries">Safe retries</a></li><li><a href="#crash-recovery">Crash recovery</a></li><li><a href="#testing">Testing</a></li><li><a href="#reading-errors">Reading errors</a></li><li><a href="#changing-a-program">Changing a program</a></li><li><a href="#what-01-leaves-out">What 0.1 leaves out</a></li></ul></nav></details>
 <article>
 <h1 id="the-imanari-guide">The Imanari guide</h1>
 <p>This guide teaches you to write an Imanari program and run it. It starts with the smallest complete app, explains every part of the language, and then walks through what the runtime does for you: ownership, revision checks, safe retries and crash recovery.</p>
@@ -136,7 +136,7 @@ app hello {
   }
 }</code></pre>
 <p>Read it top to bottom:</p>
-<ol><li><code>imanari "0.1";</code> names the language version. Every file starts with it.</li><li><code>app hello { … }</code> holds everything else. <code>targets = [web];</code> is the only target in 0.1.</li><li><code>identity</code> says how people sign in. <code>local_dev</code> gives you two seeded users on your own machine.</li><li><code>entity Greeting</code> is the stored record. It has a <code>text</code> and an <code>owner</code>.</li><li><code>action say</code> inserts a greeting. The text comes from the request and the owner comes from the session.</li><li><code>action greetings</code> lists the signed-in user's greetings.</li><li><code>screen home</code> is the page: a form that calls <code>say</code>, and a list fed by <code>greetings</code>.</li><li><code>runtime</code>, <code>recovery</code> and <code>repair</code> are required policy blocks. They are explained under <a href="#policy-blocks">Policy blocks</a>.</li></ol>
+<ol><li><code>imanari "0.1";</code> names the language version. Every file starts with it.</li><li><code>app hello { … }</code> holds everything else. <code>targets = [web];</code> builds the browser app; <a href="#mobile-clients">Mobile clients</a> adds <code>ios</code> and <code>android</code>.</li><li><code>identity</code> says how people sign in. <code>local_dev</code> gives you two seeded users on your own machine.</li><li><code>entity Greeting</code> is the stored record. It has a <code>text</code> and an <code>owner</code>.</li><li><code>action say</code> inserts a greeting. The text comes from the request and the owner comes from the session.</li><li><code>action greetings</code> lists the signed-in user's greetings.</li><li><code>screen home</code> is the page: a form that calls <code>say</code>, and a list fed by <code>greetings</code>.</li><li><code>runtime</code>, <code>recovery</code> and <code>repair</code> are required policy blocks. They are explained under <a href="#policy-blocks">Policy blocks</a>.</li></ol>
 </div></section>
 <section aria-labelledby="run-it"><div class="head"><h2 id="run-it">Run it<a class="anchor" href="#run-it" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
 <p>Put the program in a directory of its own. A project is a directory with exactly one <code>.nr</code> file.</p>
@@ -699,7 +699,7 @@ workflow announce {
 <p>The generated page uses native browser controls. It shows loading, empty and error states, blocks double submission, keeps your input when a request fails, and reloads the list after a change. Record content is always rendered as text, never as HTML.</p>
 </div></section>
 <section aria-labelledby="policy-blocks"><div class="head"><h2 id="policy-blocks">Policy blocks<a class="anchor" href="#policy-blocks" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
-<p>Every app has exactly one <code>identity</code>, <code>runtime</code>, <code>recovery</code> and <code>repair</code> block. It may have one <code>canary</code> block and any number of <code>remedy</code> blocks.</p>
+<p>Every app has exactly one <code>identity</code>, <code>runtime</code>, <code>recovery</code> and <code>repair</code> block. It may have one <code>canary</code> block and any number of <code>remedy</code> blocks. An app with mobile targets also has one <code>mobile</code> block, described in <a href="#mobile-clients">Mobile clients</a>.</p>
 <p><code>identity</code> chooses how users sign in. <code>mode = local_dev</code> is for development on your own machine. <code>mode = oidc</code> with an <code>issuer</code> and a <code>client_id</code> signs users in through an OpenID Connect provider.</p>
 <p><code>runtime</code> holds the limits the backend enforces on every request:</p>
 <div class="table"><table><thead><tr><th>Property</th><th>Allowed</th><th>Meaning</th></tr></thead><tbody><tr><td><code>bind</code></td><td><code>"127.0.0.1"</code></td><td>The listen address; deployments override it from outside</td></tr><tr><td><code>port</code></td><td>1024 to 65535</td><td>The listen port</td></tr><tr><td><code>database</code></td><td>A path under <code>.nari/</code></td><td>The SQLite file</td></tr><tr><td><code>request_limit_bytes</code></td><td>1 to 65536</td><td>Largest accepted request body</td></tr><tr><td><code>request_timeout_ms</code></td><td>100 to 30000</td><td>How long one request may run</td></tr></tbody></table></div>
@@ -726,6 +726,71 @@ workflow announce {
 }</code></pre>
 <p>For <code>window_seconds</code>, <code>traffic_percent</code> of clients use the new version. It is promoted only if both versions served at least <code>min_requests</code> requests, the new one stayed healthy, its share of 5xx and of 4xx answers is at most that many percentage points above the old one's, and its p95 latency is within the ratio. Otherwise, including when too few requests arrived, everyone goes back to the old version and the new one is removed.</p>
 <p><code>repair</code> limits what an automated fix may touch. <code>editable_actions</code> lists the actions whose <code>set</code> bindings a repair may change. <code>max_attempts = 0</code> with an empty list, as in the hello program, switches repair off. With <code>automatic_release = false</code>, a validated fix is only applied when you run <code>nari apply-repair</code>. With <code>true</code>, <code>nari repair</code> applies it itself, but only a fix that changes one action, and only once per kind of failure: if the same failure comes back, the next fix waits for you.</p>
+</div></section>
+<section aria-labelledby="mobile-clients"><div class="head"><h2 id="mobile-clients">Mobile clients<a class="anchor" href="#mobile-clients" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
+<p>Add <code>ios</code>, <code>android</code> or both to <code>targets</code> and the same program also builds native client libraries:</p>
+<pre><code class="language-nari">targets = [web, ios, android];</code></pre>
+<p><code>web</code> stays in the list, and the app then needs one <code>mobile</code> block:</p>
+<pre><code class="language-nari">mobile clients {
+  contract_version = 1;
+  min_client_version = 1;
+
+  offline finish {
+    max_queued = 50;
+    max_age_seconds = 86400;
+    on_conflict = discard;
+  }
+}</code></pre>
+<p><code>examples/errands</code> is a complete program with both targets.</p>
+<h3 id="what-gets-built">What gets built<a class="anchor" href="#what-gets-built" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>nari build</code> adds three things under <code>.nari/generated</code>:</p>
+<div class="table"><table><thead><tr><th>Path</th><th>What it is</th></tr></thead><tbody><tr><td><code>ios/</code></td><td>A Swift package, <code>&lt;App&gt;Client</code>, with SwiftUI views</td></tr><tr><td><code>android/</code></td><td>A Gradle library module in the package <code>nari.&lt;app&gt;</code>, with Compose views</td></tr><tr><td><code>mobile/contract.json</code></td><td>The API contract both were generated from</td></tr></tbody></table></div>
+<p>Each library has a record type per entity, one function per action, and one view per screen with the same forms, lists and buttons as the browser page. They are libraries, not apps: you create the app project, add the library, and show its root view. Signing, icons and store packaging stay in your project.</p>
+<p>In a SwiftUI app:</p>
+<pre><code class="language-swift">import ErrandsClient
+import SwiftUI
+
+@main
+struct ErrandsMobile: App {
+    private let api = ErrandsApi(
+        baseURL: URL(string: "https://errands.example.com")!,
+        store: FileStore(directory: URL.applicationSupportDirectory.appending(path: "errands"))
+    )
+
+    var body: some Scene {
+        WindowGroup { ErrandsApp(api: api) }
+    }
+}</code></pre>
+<p>In an Android activity:</p>
+<pre><code class="language-kotlin">class MainActivity : ComponentActivity() {
+    private lateinit var api: ErrandsApi
+    private lateinit var app: NariApp
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        api = ErrandsApi("https://errands.example.com", FileStore(File(filesDir, "errands")))
+        app = NariApp(api.client)
+        setContent { ErrandsApp(app, api) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.dataString?.let { url -&gt; lifecycleScope.launch { app.finishSignIn(url) } }
+    }
+}</code></pre>
+<p>The store is the one place where the library hands data to your app: it holds the session and the offline queue. <code>FileStore</code> keeps them in the app's private files. Implement <code>NariStore</code> yourself to keep them in the Keychain or the Keystore.</p>
+<p>You can also skip the views and call the API directly, for example <code>try await api.addErrand(priority: 2, title: "Pick up the parcel", urgent: false)</code>.</p>
+<h3 id="signing-in">Signing in<a class="anchor" href="#signing-in" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>With <code>mode = oidc</code>, the sign-in button opens the system browser. After the user signs in, the backend redirects to <code>nari-&lt;app&gt;://signin</code>. On iOS the generated view receives that redirect itself. On Android, add an intent filter for the scheme to the activity above, which passes the URL to <code>finishSignIn</code>.</p>
+<p>With <code>mode = local_dev</code>, the sign-in view asks for the bootstrap URL that <code>nari dev</code> prints. Paste it before opening it in a browser, because it works once. An Android emulator reaches <code>nari dev</code> after <code>adb reverse tcp:PORT tcp:PORT</code>, and a development build must allow plain http.</p>
+<h3 id="contract-versions">Contract versions<a class="anchor" href="#contract-versions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A phone keeps the client it installed, so the backend has to keep serving older clients. The contract is what a client relies on: the fields of each entity and the inputs and results of each action.</p>
+<ol><li>Run <code>nari contract freeze</code>. It writes <code>contracts/1.json</code>. Commit it.</li><li>From then on <code>nari check</code> fails with <code>E_CONTRACT_CHANGED</code> if the API no longer matches that file.</li><li>To change the API, raise <code>contract_version</code> and freeze again.</li><li>With <code>min_client_version = 1</code>, the new API must still work for a client built against version 1. Adding an action, adding a field with a default, and widening a text bound are fine. Removing or narrowing something, or adding an input, fails with <code>E_CLIENT_INCOMPATIBLE</code> and says what would break.</li><li>Raise <code>min_client_version</code> when you decide to stop serving old clients. They get an "Update required" screen instead of errors.</li></ol>
+<p><code>nari plan</code> refuses to deploy an app whose current contract is not frozen.</p>
+<h3 id="working-offline">Working offline<a class="anchor" href="#working-offline" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>By default an action needs a connection, and the view says so when there is none. An <code>offline</code> block lets one action wait on the device instead:</p>
+<div class="table"><table><thead><tr><th>Situation</th><th>What happens</th></tr></thead><tbody><tr><td>No connection when the user saves</td><td>The change is stored on the device, up to <code>max_queued</code> per action</td></tr><tr><td>The connection returns</td><td>Stored changes are sent in order, each one once, even if an earlier attempt did arrive</td></tr><tr><td>The record changed in the meantime, or a rule now rejects the change</td><td>The change is dropped and the user is told; that is <code>on_conflict = discard</code></td></tr><tr><td>A change waited longer than <code>max_age_seconds</code></td><td>It is dropped unsent</td></tr><tr><td>The backend is down or busy, or wants a new sign-in</td><td>Stored changes are kept and sent later</td></tr></tbody></table></div>
+<p>Lists always need a connection; nothing is shown from a cache.</p>
 </div></section>
 <section aria-labelledby="ownership"><div class="head"><h2 id="ownership">Ownership<a class="anchor" href="#ownership" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
 <p>Every record has an owner, and every action runs as the signed-in user. The compiler adds the owner to each query it generates:</p>
@@ -1287,7 +1352,7 @@ hello.nr:63:17: error E_UNRESOLVED: entity Greeting has no field 'txt' [hello/sc
 </div></section>
 <section aria-labelledby="what-01-leaves-out"><div class="head"><h2 id="what-01-leaves-out">What 0.1 leaves out<a class="anchor" href="#what-01-leaves-out" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
 <p>These are rejected with a diagnostic rather than half-supported:</p>
-<ul><li>Public or anonymous access, and sharing a record between users.</li><li>Delete actions, list filters and sorting.</li><li>Division and text operators other than equality. Write an extension instead.</li><li>Floats, dates, nullable fields and references between entities.</li><li>Custom JavaScript, extensions with crate dependencies, calls to external services from anywhere but a workflow step, and reading their answers.</li><li>Mobile targets.</li></ul>
+<ul><li>Public or anonymous access, and sharing a record between users.</li><li>Delete actions, list filters and sorting.</li><li>Division and text operators other than equality. Write an extension instead.</li><li>Floats, dates, nullable fields and references between entities.</li><li>Custom JavaScript, extensions with crate dependencies, calls to external services from anywhere but a workflow step, and reading their answers.</li><li>Offline reads, merging offline changes, and generated mobile app shells.</li></ul>
 <p>For deployment with Docker, sign-in with OpenID Connect and the repair pipeline, continue with the <a href="https://github.com/Alibek10599/imanari/blob/main/README.md">README</a>. For exact rules, see the <a href="https://github.com/Alibek10599/imanari/blob/main/docs/spec.md">specification</a>.</p>
 </div></section>
 </article>
