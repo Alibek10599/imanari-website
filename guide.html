@@ -699,12 +699,33 @@ workflow announce {
 <p>The generated page uses native browser controls. It shows loading, empty and error states, blocks double submission, keeps your input when a request fails, and reloads the list after a change. Record content is always rendered as text, never as HTML.</p>
 </div></section>
 <section aria-labelledby="policy-blocks"><div class="head"><h2 id="policy-blocks">Policy blocks<a class="anchor" href="#policy-blocks" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
-<p>Every app has exactly one of each of these four blocks.</p>
+<p>Every app has exactly one <code>identity</code>, <code>runtime</code>, <code>recovery</code> and <code>repair</code> block. It may have one <code>canary</code> block and any number of <code>remedy</code> blocks.</p>
 <p><code>identity</code> chooses how users sign in. <code>mode = local_dev</code> is for development on your own machine. <code>mode = oidc</code> with an <code>issuer</code> and a <code>client_id</code> signs users in through an OpenID Connect provider.</p>
 <p><code>runtime</code> holds the limits the backend enforces on every request:</p>
 <div class="table"><table><thead><tr><th>Property</th><th>Allowed</th><th>Meaning</th></tr></thead><tbody><tr><td><code>bind</code></td><td><code>"127.0.0.1"</code></td><td>The listen address; deployments override it from outside</td></tr><tr><td><code>port</code></td><td>1024 to 65535</td><td>The listen port</td></tr><tr><td><code>database</code></td><td>A path under <code>.nari/</code></td><td>The SQLite file</td></tr><tr><td><code>request_limit_bytes</code></td><td>1 to 65536</td><td>Largest accepted request body</td></tr><tr><td><code>request_timeout_ms</code></td><td>100 to 30000</td><td>How long one request may run</td></tr></tbody></table></div>
 <p><code>recovery</code> is the restart budget for a crashed backend. <code>backoff_ms</code> needs one entry per allowed restart. <a href="#crash-recovery">Crash recovery</a> shows it working.</p>
-<p><code>repair</code> limits what an automated fix may touch. <code>editable_actions</code> lists the actions whose <code>set</code> bindings a repair may change. <code>max_attempts = 0</code> with an empty list, as in the hello program, switches repair off. <code>automatic_release</code> must be <code>false</code>: a validated fix is only applied when you run <code>nari apply-repair</code>.</p>
+<p><code>remedy</code> is optional and may appear several times. It names a call to an outside system that the supervisor may try when the backend keeps failing:</p>
+<pre><code>remedy clear_poison {
+  on = [signal, exit];
+  adapter = ops;
+  operation = clear;
+  max_uses = 2;
+  window_seconds = 600;
+  verify_seconds = 30;
+  compensation = none;
+}</code></pre>
+<p><code>on</code> lists the kinds of failure it applies to: <code>exit</code> (a non-zero exit code), <code>signal</code> (killed by a signal) and <code>readiness_timeout</code>. The operation belongs to an <a href="#adapters">adapter</a> and takes no inputs. The remedy runs at most <code>max_uses</code> times per <code>window_seconds</code>. <code>verify_seconds</code> is how long the backend must stay up afterwards for the remedy to count as having worked. <code>compensation = none</code> states that the call cannot be undone. <a href="#crash-recovery">Crash recovery</a> explains how one is chosen.</p>
+<p><code>canary</code> is optional. With it, a release first sends a share of clients to the new version and only promotes it on evidence:</p>
+<pre><code>canary guarded {
+  traffic_percent = 10;
+  window_seconds = 300;
+  min_requests = 100;
+  max_server_error_increase = 1;
+  max_rejection_increase = 5;
+  max_latency_ratio_percent = 300;
+}</code></pre>
+<p>For <code>window_seconds</code>, <code>traffic_percent</code> of clients use the new version. It is promoted only if both versions served at least <code>min_requests</code> requests, the new one stayed healthy, its share of 5xx and of 4xx answers is at most that many percentage points above the old one's, and its p95 latency is within the ratio. Otherwise, including when too few requests arrived, everyone goes back to the old version and the new one is removed.</p>
+<p><code>repair</code> limits what an automated fix may touch. <code>editable_actions</code> lists the actions whose <code>set</code> bindings a repair may change. <code>max_attempts = 0</code> with an empty list, as in the hello program, switches repair off. With <code>automatic_release = false</code>, a validated fix is only applied when you run <code>nari apply-repair</code>. With <code>true</code>, <code>nari repair</code> applies it itself, but only a fix that changes one action, and only once per kind of failure: if the same failure comes back, the next fix waits for you.</p>
 </div></section>
 <section aria-labelledby="ownership"><div class="head"><h2 id="ownership">Ownership<a class="anchor" href="#ownership" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
 <p>Every record has an owner, and every action runs as the signed-in user. The compiler adds the owner to each query it generates:</p>
@@ -1107,6 +1128,7 @@ app fieldwork {
 <section aria-labelledby="crash-recovery"><div class="head"><h2 id="crash-recovery">Crash recovery<a class="anchor" href="#crash-recovery" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
 <p><code>nari dev</code> runs the backend as a child of a separate supervisor process. When the backend crashes, the supervisor waits for the next delay in <code>backoff_ms</code> and starts it again. Committed data is in the database, so it is still there after the restart.</p>
 <p>The budget is <code>max_restarts</code> within <code>window_seconds</code>. Once it is spent, the supervisor stops, records an incident and reports <code>StoppedNeedsAttention</code> instead of restarting forever. <code>nari status</code> shows the state, and <code>nari dev --acknowledge</code> clears it after you have looked at the cause.</p>
+<p>If the app declares remedies, the supervisor chooses between a plain restart and each remedy that applies to this kind of failure. It prefers whatever resolved the same failure before, then something it has not tried, and last something that did not help. A remedy is followed by a restart and uses one restart from the budget. <code>nari incidents</code> shows the ranking and the earlier incident behind each choice.</p>
 <p>You can inject a crash to watch this happen:</p>
 <pre><code class="language-sh">NARI_FAULT=crash_on_request:create_task nari dev</code></pre>
 <figure class="playground" data-scenario="recovery" data-file="fieldwork.nr">
@@ -1274,7 +1296,7 @@ hello.nr:63:17: error E_UNRESOLVED: entity Greeting has no field 'txt' [hello/sc
 
 <footer class="bottom">
   <p>Named after the Imanari roll, a rolling entry into a leg entanglement.</p>
-  <p>Imanari is dual-licensed under <a href="https://github.com/Alibek10599/imanari/blob/main/LICENSE-MIT">MIT</a> and <a href="https://github.com/Alibek10599/imanari/blob/main/LICENSE-APACHE">Apache 2.0</a>. Source, issues and releases are on <a href="https://github.com/Alibek10599/imanari">GitHub</a>.</p>
+  <p>Imanari is under the <a href="https://github.com/Alibek10599/imanari/blob/main/LICENSE">Imanari License</a>: MIT terms that grant no rights to Anthropic. Source, issues and releases are on <a href="https://github.com/Alibek10599/imanari">GitHub</a>.</p>
 </footer>
 </body>
 </html>

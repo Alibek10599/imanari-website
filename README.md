@@ -22,4 +22,4 @@ sh tools/wasm.sh ../imanari
 
 Download links point at `releases/latest/download/` in the main repository, so new releases need no change here as long as the archive names stay the same.
 
-Licensed under the MIT license ([LICENSE](LICENSE)).
+Licensed under the Imanari License ([LICENSE](LICENSE)): MIT terms that grant no rights to Anthropic.
