@@ -602,6 +602,7 @@ action save_bookmark {
 <p>A workflow does something later, after the request that started it has finished. This comes from <a href="https://github.com/Alibek10599/imanari/blob/main/examples/chores/chores.nr"><code>examples/chores</code></a>:</p>
 <pre><code class="language-nari">workflow remind_later {
   on = add_chore;
+  keep_finished_days = 30;
 
   step pause {
     wait_seconds = 3600;
@@ -625,6 +626,7 @@ action save_bookmark {
 }</code></pre>
 <p>Every time <code>add_chore</code> commits, an hour later the app calls <code>remind</code> on the new chore and then <code>log_reminder</code>. <code>@event</code> is the record the trigger saved, so <code>@event.revision</code> is the revision the chore had then. If the user finished the chore in the meantime, its revision moved on, <code>remind</code> answers <code>409 REVISION_CONFLICT</code>, and the workflow stops there. Nothing is flagged and nothing is logged. That is usually what "remind me unless I did it" means.</p>
 <p>A step either waits (<code>wait_seconds</code>) or runs one of the app's insert or update actions. <code>arguments</code> must give every input of that action a value of the right type. Steps run in order, as the user whose request started the workflow, so a step can only touch that user's records.</p>
+<p><code>keep_finished_days</code> is optional. With it, the record of a workflow that finished is deleted after that many days. Without it, records are kept. A workflow that failed is always kept, so you can look at it.</p>
 <p>What you can rely on:</p>
 <ul><li>A workflow starts in the same transaction as its trigger. If the request failed, nothing starts. If the browser retried, the retry starts nothing new.</li><li>Each step happens once. If the backend crashes halfway, the step is retried with the same idempotency key, and the action returns its stored response instead of writing again.</li><li>A step that gets a 4xx answer ends the workflow as <code>failed</code>. A 5xx or a timeout is retried up to five times, waiting longer each time.</li><li>Changing a workflow gives it a new version. Running instances of the old version are left alone and finish only on a backend that still has that version, for example the old color during a blue-green release. <code>nari diff</code> points this out.</li></ul>
 <p><code>nari status</code> shows how many instances of each workflow are running, done and failed.</p>
@@ -790,7 +792,11 @@ struct ErrandsMobile: App {
 <h3 id="working-offline">Working offline<a class="anchor" href="#working-offline" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>By default an action needs a connection, and the view says so when there is none. An <code>offline</code> block lets one action wait on the device instead:</p>
 <div class="table"><table><thead><tr><th>Situation</th><th>What happens</th></tr></thead><tbody><tr><td>No connection when the user saves</td><td>The change is stored on the device, up to <code>max_queued</code> per action</td></tr><tr><td>The connection returns</td><td>Stored changes are sent in order, each one once, even if an earlier attempt did arrive</td></tr><tr><td>The record changed in the meantime, or a rule now rejects the change</td><td>The change is dropped and the user is told; that is <code>on_conflict = discard</code></td></tr><tr><td>A change waited longer than <code>max_age_seconds</code></td><td>It is dropped unsent</td></tr><tr><td>The backend is down or busy, or wants a new sign-in</td><td>Stored changes are kept and sent later</td></tr></tbody></table></div>
-<p>Lists always need a connection; nothing is shown from a cache.</p>
+<p>A list needs a connection too, unless you give it a <code>cache</code> block:</p>
+<pre><code class="language-nari">cache list_errands {
+  max_age_seconds = 86400;
+}</code></pre>
+<p>The device then keeps the last page it loaded for that list. With no connection, the same request shows that copy for up to <code>max_age_seconds</code>, with a note that it may be out of date. A page the device never loaded is not available, the copy belongs to the user who loaded it, and signing out deletes it.</p>
 </div></section>
 <section aria-labelledby="ownership"><div class="head"><h2 id="ownership">Ownership<a class="anchor" href="#ownership" aria-hidden="true" tabindex="-1">#</a></h2></div><div class="body">
 <p>Every record has an owner, and every action runs as the signed-in user. The compiler adds the owner to each query it generates:</p>
